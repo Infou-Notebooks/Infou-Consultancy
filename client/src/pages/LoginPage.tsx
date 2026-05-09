@@ -17,11 +17,12 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const user = await signIn(email, password);
+      await signIn(email, password);
       // All users go to dashboard after login
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: string } } };
+      setError(error.response?.data?.error || 'Login failed');
     } finally {
       setLoading(false);
     }
