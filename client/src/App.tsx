@@ -4,6 +4,9 @@ import { useAuthStore } from './stores/authStore';
 import { AuthGuard } from './components/AuthGuard';
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
+import ServicesPage from './pages/ServicesPage';
+import AboutPage from './pages/AboutPage';
+import BlogPage from './pages/BlogPage';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
 import SuperAdminPage from './pages/SuperAdminPage';
@@ -25,6 +28,9 @@ function App() {
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/services" element={<ServicesPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/blog" element={<BlogPage />} />
           <Route
             path="/login"
             element={isAuthenticated ? <Navigate to="/dashboard" /> : <LoginPage />}

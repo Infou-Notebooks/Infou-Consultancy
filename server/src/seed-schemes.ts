@@ -51,7 +51,7 @@ async function seedSchemes() {
       {
         name: 'Udyam Registration',
         description: 'New online MSME registration replacing Udyog Aadhaar. Single window registration for micro, small, and medium enterprises with lifetime validity.',
-        type: 'MSME',
+        type: 'MSME', 
       },
       {
         name: 'Startup India Registration',

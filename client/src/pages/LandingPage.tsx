@@ -1,102 +1,195 @@
-import { memo, useState, useRef, useEffect } from 'react'
+import { memo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import { api } from '../lib/api'
 import './LandingPage.css'
-import { schemeCategories } from '../data/schemes'
-import { features } from '../data/features'
-import { howItWorks } from '../data/howItWorks'
-import { testimonials } from '../data/testimonials'
+
+// ============================================
+// DATA
+// ============================================
+const schemeCategories = [
+  { id: 'msme-credit', title: 'MSME Credit', amount: 'Up to Rs 50L', eligibility: 'Registered MSMEs with 2+ years filings' },
+  { id: 'innovation-grants', title: 'Innovation Grants', amount: 'Rs 25L to Rs 2Cr', eligibility: 'Tech-enabled products with IP potential' },
+  { id: 'export-boost', title: 'Export Incentives', amount: 'Up to Rs 1Cr', eligibility: 'Businesses with active IEC and invoices' },
+  { id: 'women-led', title: 'Women-Led Funding', amount: 'Up to Rs 75L', eligibility: '51% women ownership or leadership' },
+  { id: 'green-growth', title: 'Green Growth', amount: 'Up to Rs 3Cr', eligibility: 'Clean energy, circular economy, or ESG focus' },
+  { id: 'agri-tech', title: 'Agri-Tech Support', amount: 'Up to Rs 1.5Cr', eligibility: 'Agriculture value chain innovation' },
+  { id: 'manufacturing', title: 'Manufacturing Upgrade', amount: 'Up to Rs 5Cr', eligibility: 'Capex and productivity improvement projects' },
+  { id: 'research-dev', title: 'Research and R&D', amount: 'Up to Rs 2.5Cr', eligibility: 'Academic or industry R&D partnerships' },
+]
+
+const howItWorks = [
+  { id: 'profile', title: 'Share your profile', text: 'Capture sector, size, location, and intent in 2 minutes.' },
+  { id: 'match', title: 'Expert analysis', text: 'Our consultants review your profile against 130+ schemes.' },
+  { id: 'apply', title: 'Apply with confidence', text: 'Get document checklists and submission-ready guidance.' },
+]
+
+const stats = [
+  { value: '130+', label: 'Active Schemes' },
+  { value: '28', label: 'States Mapped' },
+  { value: '92%', label: 'Match Accuracy' },
+  { value: '500+', label: 'Businesses Helped' },
+]
+
+// ============================================
+// ANIMATION VARIANTS
+// ============================================
+const fadeInUp = {
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] as const } }
+}
+
+const stagger = {
+  visible: { transition: { staggerChildren: 0.08 } }
+}
+
+// ============================================
+// ICONS (Custom SVG - Phosphor-style bold weight)
+// ============================================
+const Icons = {
+  Search: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+    </svg>
+  ),
+  ArrowRight: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h14M12 5l7 7-7 7"/>
+    </svg>
+  ),
+  Menu: () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+    </svg>
+  ),
+  Close: () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </svg>
+  ),
+  Check: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  ),
+  Building: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>
+    </svg>
+  ),
+  Sparkle: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M5.6 18.4 18.4 5.6"/>
+    </svg>
+  ),
+  Globe: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/>
+    </svg>
+  ),
+  Users: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+    </svg>
+  ),
+  Target: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+    </svg>
+  ),
+  Zap: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </svg>
+  ),
+  Shield: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+  ),
+  FileText: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+    </svg>
+  ),
+  MessageSquare: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+  ),
+}
+
+const schemeIcons: Record<string, React.FC> = {
+  'msme-credit': Icons.Building,
+  'innovation-grants': Icons.Sparkle,
+  'export-boost': Icons.Globe,
+  'women-led': Icons.Users,
+  'green-growth': Icons.Target,
+  'agri-tech': Icons.Zap,
+  'manufacturing': Icons.Shield,
+  'research-dev': Icons.FileText,
+}
+
+// ============================================
+// COMPONENTS
+// ============================================
 
 // Header Component
 const Header = memo(() => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [showSchemesPreview, setShowSchemesPreview] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
-  const previewTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const navigate = useNavigate()
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10)
-    }
+    const handleScroll = () => setIsScrolled(window.scrollY > 20)
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen)
-  }
-
-  const closeMobileMenu = () => {
-    setIsMobileMenuOpen(false)
-  }
+  const navLinks = [
+    { label: 'How It Works', href: '#how-it-works' },
+    { label: 'Services', href: '/services' },
+    { label: 'About', href: '/about' },
+    { label: 'Blog', href: '/blog' },
+  ]
 
   return (
-    <header className={`site-header ${isScrolled ? 'header-scrolled' : ''}`}>
-      <div className="container header-inner">
-        <div className="brand">
+    <header className={`site-header ${isScrolled ? 'scrolled' : ''}`}>
+      <div className="header-container">
+        <a href="/" className="brand">
           <span className="brand-mark">IN</span>
           <span className="brand-name">Infou Consultancy</span>
-        </div>
+        </a>
+
         <nav className={`nav ${isMobileMenuOpen ? 'nav-open' : ''}`}>
-          <div
-            className="nav-item-with-preview"
-            onMouseEnter={() => {
-              if (previewTimeoutRef.current) clearTimeout(previewTimeoutRef.current)
-              setShowSchemesPreview(true)
-            }}
-            onMouseLeave={() => {
-              previewTimeoutRef.current = setTimeout(() => {
-                setShowSchemesPreview(false)
-              }, 300)
-            }}
-          >
-            <a href="#schemes" onClick={closeMobileMenu}>
-              Schemes
-            </a>
-            {showSchemesPreview && (
-              <div className="schemes-preview">
-                {schemeCategories.map((scheme) => (
-                  <a
-                    key={scheme.id}
-                    href="#schemes"
-                    className="preview-item"
-                    onClick={closeMobileMenu}
-                  >
-                    <div className="preview-title">{scheme.title}</div>
-                    <div className="preview-amount">{scheme.amount}</div>
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-          <a href="#how" onClick={closeMobileMenu}>
-            How it works
-          </a>
-          <a href="#features" onClick={closeMobileMenu}>
-            Features
-          </a>
-          <a href="#contact" onClick={closeMobileMenu}>
-            Contact
-          </a>
+          {navLinks.map((link) => (
+            link.href.startsWith('/') ? (
+              <a key={link.href} href={link.href} onClick={() => setIsMobileMenuOpen(false)}>
+                {link.label}
+              </a>
+            ) : (
+              <a key={link.href} href={link.href} onClick={() => setIsMobileMenuOpen(false)}>
+                {link.label}
+              </a>
+            )
+          ))}
         </nav>
+
         <div className="header-actions">
-          <button className="btn btn-outline" type="button">
-            Request demo
+          <button className="btn btn-ghost" onClick={() => navigate('/login')}>
+            Log in
           </button>
-          <button className="btn btn-primary" type="button" onClick={() => navigate('/login')}>
-            Get started
+          <button className="btn btn-primary" onClick={() => navigate('/login')}>
+            Get Started
           </button>
         </div>
-        <button
-          className={`hamburger ${isMobileMenuOpen ? 'hamburger-open' : ''}`}
-          type="button"
-          onClick={toggleMobileMenu}
+
+        <button 
+          className="mobile-menu-btn"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           aria-label="Toggle menu"
-          aria-expanded={isMobileMenuOpen}
         >
-          <span className="hamburger-line"></span>
-          <span className="hamburger-line"></span>
-          <span className="hamburger-line"></span>
+          {isMobileMenuOpen ? <Icons.Close /> : <Icons.Menu />}
         </button>
       </div>
     </header>
@@ -105,516 +198,404 @@ const Header = memo(() => {
 
 Header.displayName = 'Header'
 
-// Hero Component
-const Hero = memo(() => {
+// Hero Section with Fund Finder
+const HeroSection = memo(() => {
   const navigate = useNavigate()
-  
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const filteredSchemes = schemeCategories.filter(scheme => 
+    searchQuery === '' || scheme.title.toLowerCase().includes(searchQuery.toLowerCase())
+  )
+
   return (
-    <section className="section hero" id="top">
-      <div className="container hero-grid">
-        <div className="hero-copy">
-          {/* <p className="eyebrow">AI-first funding discovery</p> */}
-          <h1>
-            Scheme matching for Indian startups and MSMEs, built for enterprise
-            teams.
-          </h1>
-          <p className="hero-subtitle">
-            Find grants and lending programs aligned to your profile, compliance,
-            and growth stage in minutes.
-          </p>
-          <div className="hero-actions">
-            <button className="btn btn-primary" type="button" onClick={() => navigate('/login')}>
-              Get started
-            </button>
-            <button className="btn btn-outline" type="button">
-              Explore schemes
-            </button>
-          </div>
-          <p className="hero-proof">
-            Trusted by policy partners, incubators, and enterprise advisors.
-          </p>
-        </div>
-        <div className="hero-panel">
-          <div className="panel-card">
-            <p className="panel-title">Coverage snapshot</p>
-            <div className="panel-grid">
-              <div>
-                <p className="panel-value">130+</p>
-                <p className="panel-label">Active schemes</p>
+    <section className="hero-section">
+      <div className="hero-bg-texture" />
+      
+      <div className="container">
+        <motion.div 
+          className="hero-center"
+          initial="hidden"
+          animate="visible"
+          variants={stagger}
+        >
+          <motion.div className="hero-copy hero-copy-center" variants={fadeInUp}>
+            {/* <span className="hero-eyebrow">Funding Discovery Platform</span> */}
+            <h1 className="hero-title">
+              Find the right funding
+              <br />
+              for your business
+            </h1>
+            <p className="hero-subtitle">
+              Expert-guided scheme matching for Indian startups and MSMEs. 
+              Discover grants, loans, and incentives tailored to your profile.
+            </p>
+          </motion.div>
+
+          <motion.div className="hero-finder" variants={fadeInUp}>
+            <div className="hero-composer" role="search">
+              <div className="composer-inputRow">
+                <span className="composer-icon" aria-hidden="true"><Icons.Search /></span>
+                <input
+                  type="text"
+                  placeholder="Describe your business or search schemes…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="composer-input"
+                />
+                <button className="composer-action" onClick={() => navigate('/login')} aria-label="Find schemes">
+                  <span>Find schemes</span>
+                  <Icons.ArrowRight />
+                </button>
               </div>
-              <div>
-                <p className="panel-value">28</p>
-                <p className="panel-label">States mapped</p>
-              </div>
-              <div>
-                <p className="panel-value">92%</p>
-                <p className="panel-label">Match accuracy</p>
+
+              <div className="composer-suggestions" aria-label="Suggestions">
+                {['MSME credit', 'Innovation grants', 'Export incentives', 'Women-led funding', 'Green growth'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className="composer-pill"
+                    onClick={() => setSearchQuery(tag)}
+                  >
+                    {tag}
+                  </button>
+                ))}
               </div>
             </div>
-        </div>
-        <div className="panel-card panel-card-secondary">
-          <p className="panel-title">Today's AI briefing</p>
-          <p className="panel-text">
-            New export incentive added for electronics MSMEs. Review now to
-            update your shortlist.
-          </p>
-          <button className="btn btn-outline" type="button">
-            View briefing
-          </button>
-        </div>
-      </div>
-    </div>
-  </section>
-  )
-})
 
-Hero.displayName = 'Hero'
+            {searchQuery.trim() !== '' && (
+              <div className="composer-results" aria-label="Top matches">
+                {filteredSchemes.slice(0, 4).map((scheme) => {
+                  const IconComponent = schemeIcons[scheme.id] || Icons.FileText
+                  return (
+                    <div key={scheme.id} className="scheme-item">
+                      <div className="scheme-icon">
+                        <IconComponent />
+                      </div>
+                      <div className="scheme-content">
+                        <span className="scheme-name">{scheme.title}</span>
+                        <span className="scheme-amount">{scheme.amount}</span>
+                      </div>
+                      <span className="scheme-arrow"><Icons.ArrowRight /></span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
-// Schemes Component
-const Schemes = memo(() => (
-  <section className="section schemes" id="schemes">
-    <div className="container">
-      <div className="section-head">
-        <p className="eyebrow">Scheme directory</p>
-        <h2>Explore funding options by category.</h2>
-        <p className="section-subtitle">
-          Comprehensive coverage across public grants and private lending
-          programs.
-        </p>
-      </div>
-      <div className="scheme-grid">
-        {schemeCategories.map((item) => (
-          <div key={item.id} className="card scheme-card">
-            <p className="card-title">{item.title}</p>
-            <p className="card-amount">{item.amount}</p>
-            <p className="card-text">{item.eligibility}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-))
-
-Schemes.displayName = 'Schemes'
-
-// HowItWorks Component
-const HowItWorksSection = memo(() => (
-  <section className="section how" id="how">
-    <div className="container">
-      <div className="section-head">
-        <p className="eyebrow">How it works</p>
-        <h2>From profile to shortlist in three steps.</h2>
-      </div>
-      <div className="step-grid">
-        {howItWorks.map((step, index) => (
-          <div key={step.id} className="card step-card">
-            <p className="step-index">0{index + 1}</p>
-            <p className="card-title">{step.title}</p>
-            <p className="card-text">{step.text}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-))
-
-HowItWorksSection.displayName = 'HowItWorks'
-
-// AI Component
-const AI = memo(() => (
-  <section className="section ai-section" id="ai">
-    <div className="container ai-grid">
-      <div className="ai-copy">
-        <p className="eyebrow">AI recommendation engine</p>
-        <h2>Personalized guidance with explainable matches.</h2>
-        <p className="section-subtitle">
-          The assistant interprets eligibility rules and keeps a full audit
-          trail for enterprise workflows.
-        </p>
-        <ul className="ai-list">
-          <li>Multi-turn conversations capture intent.</li>
-          <li>Suggested schemes ranked by match score.</li>
-          <li>Eligibility gaps and next actions flagged clearly.</li>
-        </ul>
-        <button className="btn btn-primary" type="button">
-          Talk to the AI
-        </button>
-      </div>
-      <div className="chat-preview">
-        <div className="chat-card">
-          <div className="chat-line chat-ai">
-            We recommend the Export Incentive 2024 scheme based on your IEC
-            status and invoices.
-          </div>
-          <div className="chat-line chat-user">What documents are required?</div>
-          <div className="chat-line chat-ai">
-            Upload your GST returns, IEC certificate, and shipment proofs. We
-            will generate a checklist.
-          </div>
-        </div>
-        <div className="suggested">
-          <p className="suggested-title">Suggested schemes</p>
-          <div className="suggested-item">
-            Export Incentive 2024
-            <span>Match 92%</span>
-          </div>
-          <div className="suggested-item">
-            MSME Credit Line Plus
-            <span>Match 88%</span>
-          </div>
-          <div className="suggested-item">
-            State Logistics Support
-            <span>Match 82%</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-))
-
-AI.displayName = 'AI'
-
-// Features Component
-const FeaturesSection = memo(() => (
-  <section className="section features" id="features">
-    <div className="container">
-      <div className="section-head">
-        <p className="eyebrow">Enterprise capabilities</p>
-        <h2>Built for compliance-led teams and advisors.</h2>
-      </div>
-      <div className="feature-grid">
-        {features.map((feature) => (
-          <div key={feature.id} className="card feature-card">
-            <p className="card-title">{feature.title}</p>
-            <p className="card-text">{feature.text}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-))
-
-FeaturesSection.displayName = 'Features'
-
-// Testimonials Component
-const TestimonialsSection = memo(() => (
-  <section className="section testimonials">
-    <div className="container">
-      <div className="section-head">
-        <p className="eyebrow">Customer stories</p>
-        <h2>Results that scale with you.</h2>
-      </div>
-      <div className="testimonial-grid">
-        {testimonials.map((item) => (
-          <div key={item.id} className="card testimonial-card">
-            <p className="testimonial-quote">"{item.quote}"</p>
-            <p className="testimonial-name">{item.name}</p>
-            <p className="testimonial-role">{item.role}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-))
-
-TestimonialsSection.displayName = 'Testimonials'
-
-// CTA Component
-const CTA = memo(() => {
-  const navigate = useNavigate()
-  
-  return (
-    <section className="section cta" id="contact">
-      <div className="container cta-band">
-        <div>
-          <p className="eyebrow">Ready to begin</p>
-          <h2>Unlock the right funding path for every portfolio company.</h2>
-        </div>
-        <div className="cta-actions">
-          <button className="btn btn-primary" type="button" onClick={() => navigate('/login')}>
-            Get started
-          </button>
-          <button className="btn btn-outline" type="button">
-            Explore schemes
-          </button>
-        </div>
+            <div className="hero-stats hero-stats-center" aria-label="Platform stats">
+              {stats.map((stat) => (
+                <div key={stat.label} className="stat-item">
+                  <span className="stat-value">{stat.value}</span>
+                  <span className="stat-label">{stat.label}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   )
 })
 
-CTA.displayName = 'CTA'
+HeroSection.displayName = 'HeroSection'
 
-// Footer Component
+// How It Works Section
+const HowItWorksSection = memo(() => (
+  <section className="how-section" id="how-it-works">
+    <div className="container">
+      <motion.div 
+        className="section-header"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, margin: "-100px" }}
+        variants={stagger}
+      >
+        <motion.span className="section-eyebrow" variants={fadeInUp}>How It Works</motion.span>
+        <motion.h2 className="section-title" variants={fadeInUp}>
+          From profile to funding
+          <br />
+          in three steps
+        </motion.h2>
+      </motion.div>
+
+      <motion.div 
+        className="steps-grid"
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true }}
+        variants={stagger}
+      >
+        {howItWorks.map((step, index) => (
+          <motion.div key={step.id} className="step-card" variants={fadeInUp}>
+            <div className="step-number">
+              <span>0{index + 1}</span>
+            </div>
+            <h3 className="step-title">{step.title}</h3>
+            <p className="step-text">{step.text}</p>
+          </motion.div>
+        ))}
+      </motion.div>
+    </div>
+  </section>
+))
+
+HowItWorksSection.displayName = 'HowItWorksSection'
+
+// CTA Section
+const CTASection = memo(() => {
+  const navigate = useNavigate()
+  
+  return (
+    <section className="cta-section">
+      <div className="container">
+        <motion.div 
+          className="cta-content"
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true }}
+          variants={fadeInUp}
+        >
+          <span className="section-eyebrow">Get Started</span>
+          <h2 className="cta-title">
+            Ready to find your funding?
+          </h2>
+          <p className="cta-text">
+            Connect with our experts and discover the best schemes for your business.
+          </p>
+          <div className="cta-actions">
+            <button className="btn btn-primary btn-lg" onClick={() => navigate('/login')}>
+              Start Free Assessment
+              <Icons.ArrowRight />
+            </button>
+            <button className="btn btn-outline btn-lg" onClick={() => navigate('/contact')}>
+              Talk to Expert
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  )
+})
+
+CTASection.displayName = 'CTASection'
+
+// Footer
 const Footer = memo(() => (
   <footer className="site-footer">
-    <div className="container footer-grid">
-      <div>
-        <p className="footer-title">Infou Consultancy</p>
-        <p className="footer-text">
-          Funding intelligence for Indian startups and MSMEs.
-        </p>
+    <div className="container">
+      <div className="footer-grid">
+        <div className="footer-brand">
+          <a href="/" className="brand">
+            <span className="brand-mark">IN</span>
+            <span className="brand-name">Infou Consultancy</span>
+          </a>
+          <p className="footer-tagline">
+            Funding intelligence for Indian startups and MSMEs.
+          </p>
+        </div>
+
+        <div className="footer-links">
+          <h4>Product</h4>
+          <a href="#how-it-works">How It Works</a>
+          <a href="/services">Services</a>
+          <a href="/login">Get Started</a>
+        </div>
+
+        <div className="footer-links">
+          <h4>Company</h4>
+          <a href="/about">About Us</a>
+          <a href="/blog">Blog</a>
+          <a href="/contact">Contact</a>
+        </div>
+
+        <div className="footer-links">
+          <h4>Legal</h4>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </div>
       </div>
-      <div>
-        <p className="footer-title">Product</p>
-        <a href="#schemes">Scheme directory</a>
-        <a href="#ai">AI assistant</a>
-        <a href="#features">Enterprise features</a>
+
+      <div className="footer-bottom">
+        <p>2024 Infou Consultancy. All rights reserved.</p>
       </div>
-      <div>
-        <p className="footer-title">Resources</p>
-        <a href="#how">How it works</a>
-        <a href="#contact">Request a demo</a>
-        <a href="#">Security overview</a>
-      </div>
-      <div>
-        <p className="footer-title">Legal</p>
-        <a href="#">Privacy</a>
-        <a href="#">Terms</a>
-        <a href="#">Compliance</a>
-      </div>
-    </div>
-    <div className="container footer-bottom">
-      <p>2026 Infou Consultancy. All rights reserved.</p>
     </div>
   </footer>
 ))
 
 Footer.displayName = 'Footer'
 
-// ChatModal Component
-interface ChatMessage {
-  type: 'user' | 'assistant'
-  content: string
-  sources?: string[]
-}
-
-interface ChatModalProps {
+// Contact Modal
+interface ContactModalProps {
   isOpen: boolean
   onClose: () => void
 }
 
-const ChatModal = memo(({ isOpen, onClose }: ChatModalProps) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      type: 'assistant',
-      content:
-        "Hi! I'm here to help you find information about government schemes. What would you like to know?",
-    },
-  ])
-  const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+const ContactModal = memo(({ isOpen, onClose }: ContactModalProps) => {
+  const emptyForm = {
+    name: '',
+    email: '',
+    message: '',
   }
 
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+  const [formData, setFormData] = useState({
+    ...emptyForm,
+  })
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
-  if (!isOpen) return null
+  useEffect(() => {
+    if (!isOpen) {
+      setFormData(emptyForm)
+      setIsSubmitting(false)
+      setFeedback(null)
+    }
+  }, [isOpen])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || isLoading) return
+    if (isSubmitting) return
 
-    const userMessage = input.trim()
-    setInput('')
-    setMessages((prev) => [...prev, { type: 'user', content: userMessage }])
-    setIsLoading(true)
+    setIsSubmitting(true)
+    setFeedback(null)
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ query: userMessage }),
+      await api.post('/contact-messages', {
+        ...formData,
+        sourcePage: window.location.pathname,
       })
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-
-      const data = await response.json()
-      
-      setMessages((prev) => [
-        ...prev,
-        {
-          type: 'assistant',
-          content: data.answer || 'I could not find an answer to your question.',
-          sources: data.referenced_sources || [],
-        },
-      ])
+      setFeedback({
+        type: 'success',
+        message: 'Thanks. Your message has been sent and we will get back to you shortly.',
+      })
+      setFormData(emptyForm)
     } catch (error) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          type: 'assistant',
-          content: 'Sorry, I encountered an error connecting to the AI service. Please ensure the AI server is running.',
-        },
-      ])
-      console.error('Chat error:', error)
+      const apiError = error as { response?: { data?: { error?: string } } }
+      setFeedback({
+        type: 'error',
+        message: apiError.response?.data?.error || 'We could not send your message. Please try again.',
+      })
     } finally {
-      setIsLoading(false)
+      setIsSubmitting(false)
     }
   }
 
+  if (!isOpen) return null
+
   return (
-    <div className="chat-modal-overlay">
-      <div className="chat-modal">
-        <div className="chat-modal-header">
-          <h2>Scheme Assistant</h2>
-          <button
-            className="chat-modal-close"
-            onClick={onClose}
-            type="button"
-            aria-label="Close chat"
-          >
-            ✕
-          </button>
-        </div>
-        <div className="chat-messages">
-          {messages.map((msg, idx) => (
-            <div key={idx} className={`chat-message chat-message-${msg.type}`}>
-              <div className="chat-message-content">{msg.content}</div>
-              {msg.sources && msg.sources.length > 0 && (
-                <div className="chat-sources">
-                  <small>Sources: {msg.sources.join(', ')}</small>
-                </div>
-              )}
+    <AnimatePresence>
+      <motion.div 
+        className="chat-overlay"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      >
+        <motion.div 
+          className="contact-modal"
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.98 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="chat-header">
+            <div className="chat-title">
+              <Icons.Users />
+              <span>Contact Us</span>
             </div>
-          ))}
-          {isLoading && (
-            <div className="chat-message chat-message-assistant">
-              <div className="chat-message-content">
-                <span className="chat-loading">Thinking...</span>
-              </div>
+            <button className="chat-close" onClick={onClose}>
+              <Icons.Close />
+            </button>
+          </div>
+
+          {feedback && (
+            <div className={`contact-feedback ${feedback.type}`} role="status" aria-live="polite">
+              {feedback.message}
             </div>
           )}
-          <div ref={messagesEndRef} />
-        </div>
-        <form onSubmit={handleSubmit} className="chat-form">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about schemes..."
-            disabled={isLoading}
-            className="chat-input"
-          />
-          <button type="submit" disabled={isLoading} className="chat-submit">
-            Send
-          </button>
-        </form>
-      </div>
-    </div>
+
+          <form onSubmit={handleSubmit} className="contact-form">
+            <div className="form-group">
+              <label>Name</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="Your name"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>Email</label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="your@email.com"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>Message</label>
+              <textarea
+                value={formData.message}
+                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                placeholder="How can we help you?"
+                rows={4}
+                required
+              />
+            </div>
+            <button type="submit" className="btn btn-primary btn-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Sending...' : 'Send Message'}
+              <Icons.ArrowRight />
+            </button>
+          </form>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   )
 })
 
-ChatModal.displayName = 'ChatModal'
+ContactModal.displayName = 'ContactModal'
 
-// FloatingAIBot Component
-const FloatingAIBot = memo(() => {
-  const [isChatOpen, setIsChatOpen] = useState(false)
+// Floating Contact Button
+const FloatingContactButton = memo(() => {
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   return (
     <>
-      <button
-        className="floating-ai-bot"
-        type="button"
-        aria-label="Open AI Assistant"
-        title="Talk to the AI"
-        onClick={() => setIsChatOpen(true)}
+      <motion.button
+        className="floating-ai-btn"
+        onClick={() => setIsModalOpen(true)}
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ delay: 1, type: 'spring', stiffness: 200 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Robot head */}
-          <rect
-            x="4"
-            y="6"
-            width="16"
-            height="12"
-            rx="2"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          {/* Left eye */}
-          <circle cx="9" cy="10" r="1.5" />
-          {/* Right eye */}
-          <circle cx="15" cy="10" r="1.5" />
-          {/* Mouth */}
-          <path
-            d="M 9 13 Q 12 14 15 13"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            fill="none"
-            strokeLinecap="round"
-          />
-          {/* Left antenna */}
-          <line
-            x1="7"
-            y1="5"
-            x2="7"
-            y2="2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <circle cx="7" cy="1.5" r="0.75" fill="currentColor" />
-          {/* Right antenna */}
-          <line
-            x1="17"
-            y1="5"
-            x2="17"
-            y2="2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <circle cx="17" cy="1.5" r="0.75" fill="currentColor" />
-          {/* Body */}
-          <rect
-            x="7"
-            y="18"
-            width="10"
-            height="4"
-            rx="1"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-        </svg>
-      </button>
-      <ChatModal isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+        <Icons.MessageSquare />
+      </motion.button>
+      <ContactModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
     </>
   )
 })
 
-FloatingAIBot.displayName = 'FloatingAIBot'
+FloatingContactButton.displayName = 'FloatingContactButton'
 
-// Main LandingPage Component
+// ============================================
+// MAIN LANDING PAGE
+// ============================================
 function LandingPage() {
   return (
-    <div className="page">
+    <div className="landing-page">
       <Header />
       <main>
-        <Hero />
-        <Schemes />
+        <HeroSection />
         <HowItWorksSection />
-        <AI />
-        <FeaturesSection />
-        <TestimonialsSection />
-        <CTA />
+        <CTASection />
       </main>
       <Footer />
-      <FloatingAIBot />
+      <FloatingContactButton />
     </div>
   )
 }
